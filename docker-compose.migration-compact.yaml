@@ -114,7 +114,7 @@ services:
   migration-health-exporter:
     build:
       context: observability/migration-health-exporter
-    image: ofm/migration-health-exporter:5c984a331858
+    image: ofm/migration-health-exporter:7056748045a8
     container_name: ofm-migration-health-exporter
     restart: unless-stopped
     mem_limit: 64m
@@ -130,7 +130,10 @@ services:
       - migration-recovery-bridge-live
 
   migration-bridge:
-    image: ofm/migration-bridge:5c984a331858
+    build:
+      context: ..
+      dockerfile: ofm-migration-bridge/Dockerfile
+    image: ofm/migration-bridge:7056748045a8
     container_name: ofm-migration-bridge
     restart: unless-stopped
     mem_limit: 256m
@@ -141,7 +144,8 @@ services:
       APP_OBSERVABILITY_MODE: dev
       MIGRATION_KAFKA_BROKERS: kafka:19092
       MIGRATION_KAFKA_SOURCE_TOPICS: cdc.auth.public.outbox_events,cdc.user.public.outbox_events,cdc.gig.public.outbox_events,cdc.order.public.outbox_events,cdc.payment.public.outbox_events,cdc.review.public.outbox_events
-      MIGRATION_KAFKA_CONSUMER_GROUP: migration-bridge-all
+      MIGRATION_KAFKA_CONSUMER_GROUP: migration-bridge-live-v2
+      MIGRATION_KAFKA_START_OFFSET: latest
       MIGRATION_SCHEMA_REGISTRY_URL: http://migration-schema-registry:8080/apis/registry/v3
       MIGRATION_METRICS_ADDRESS: :9607
     ports:
@@ -150,7 +154,7 @@ services:
       migration-schema-registry:
         condition: service_started
       kafka-topic-init:
-        condition: service_started
+        condition: service_completed_successfully
       kafka:
         condition: service_healthy
 
@@ -169,6 +173,7 @@ services:
       MIGRATION_KAFKA_BROKERS: kafka:19092
       MIGRATION_KAFKA_SOURCE_TOPICS: cdc.monolith.public.migration_fallback_outbox
       MIGRATION_KAFKA_CONSUMER_GROUP: migration-recovery-cdc-v1
+      MIGRATION_KAFKA_START_OFFSET: earliest
       MIGRATION_SCHEMA_REGISTRY_URL: http://migration-schema-registry:8080/apis/registry/v3
       MIGRATION_EVENT_PREFIX: migration
       MIGRATION_METRICS_ADDRESS: :9608
@@ -178,14 +183,17 @@ services:
       migration-schema-registry:
         condition: service_started
       kafka-topic-init:
-        condition: service_started
+        condition: service_completed_successfully
       kafka:
         condition: service_healthy
 
   # Canonical monolith fallback CDC publisher. One group owns this CDC stream;
   # service recovery consumers provide the downstream fan-out.
   migration-recovery-bridge-live:
-    image: ofm/migration-bridge:5c984a331858
+    build:
+      context: ..
+      dockerfile: ofm-migration-bridge/Dockerfile
+    image: ofm/migration-bridge:7056748045a8
     container_name: ofm-migration-recovery-bridge-live
     restart: unless-stopped
     mem_limit: 256m
@@ -196,6 +204,7 @@ services:
       MIGRATION_KAFKA_BROKERS: kafka:19092
       MIGRATION_KAFKA_SOURCE_TOPICS: cdc.monolith.public.migration_fallback_outbox
       MIGRATION_KAFKA_CONSUMER_GROUP: migration-recovery-cdc-live-v2
+      MIGRATION_KAFKA_START_OFFSET: earliest
       MIGRATION_SCHEMA_REGISTRY_URL: http://migration-schema-registry:8080/apis/registry/v3
       MIGRATION_EVENT_PREFIX: migration
       MIGRATION_METRICS_ADDRESS: :9608
@@ -205,12 +214,15 @@ services:
       migration-schema-registry:
         condition: service_started
       kafka-topic-init:
-        condition: service_started
+        condition: service_completed_successfully
       kafka:
         condition: service_healthy
 
   migration-postgres-bridge:
-    image: ofm/migration-bridge:5c984a331858
+    build:
+      context: ..
+      dockerfile: ofm-migration-bridge/Dockerfile
+    image: ofm/migration-bridge:7056748045a8
     container_name: ofm-migration-postgres-bridge
     restart: unless-stopped
     mem_limit: 128m
@@ -220,11 +232,16 @@ services:
     environment:
       MIGRATION_KAFKA_BROKERS: kafka:19092
       MIGRATION_KAFKA_SOURCE_TOPICS: migration-chat.public.outbox_events,migration-file.public.outbox_events,migration-order-saga.public.outbox_events,migration-registration-saga.public.outbox_events
-      MIGRATION_KAFKA_CONSUMER_GROUP: migration-bridge-postgres-all
+      MIGRATION_KAFKA_CONSUMER_GROUP: migration-bridge-postgres-live-v2
+      MIGRATION_KAFKA_START_OFFSET: latest
       MIGRATION_SCHEMA_REGISTRY_URL: http://migration-schema-registry:8080/apis/registry/v3
     depends_on:
-      - migration-schema-registry
-      - kafka
+      migration-schema-registry:
+        condition: service_started
+      kafka-topic-init:
+        condition: service_completed_successfully
+      kafka:
+        condition: service_healthy
 
 volumes:
   migration_debezium_data:

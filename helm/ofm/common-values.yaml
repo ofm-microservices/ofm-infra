@@ -59,7 +59,7 @@ global:
 
 migrationFailureRelay:
   enabled: true
-  image: ofm/migration-bridge:374ca812ed65
+  image: ofm/migration-bridge:ae6f993f608b
   schedule: "*/1 * * * *"
   databaseName: ofm_monolith
   databasePort: 5433
@@ -77,7 +77,7 @@ services:
       enabled: false
     stripe:
       fakeEnabled: false
-    image: ofm/monolith:374ca812ed65
+    image: ofm/monolith:ae6f993f608b
     replicaCount: 1
     ports:
       - name: http
@@ -91,7 +91,7 @@ services:
 
   api-gateway:
     enabled: true
-    image: ofm/api-gateway:374ca812ed65
+    image: ofm/api-gateway:ae6f993f608b
     replicaCount: 1
     ports:
       - name: http
@@ -109,7 +109,7 @@ services:
 
   auth-service:
     enabled: true
-    image: ofm/auth-service:374ca812ed65
+    image: ofm/auth-service:ae6f993f608b
     replicaCount: 1
     ports:
       - name: grpc
@@ -123,7 +123,7 @@ services:
 
   user-service:
     enabled: true
-    image: ofm/user-service:374ca812ed65
+    image: ofm/user-service:ae6f993f608b
     replicaCount: 1
     ports:
       - name: grpc
@@ -137,7 +137,7 @@ services:
 
   registration-saga-service:
     enabled: true
-    image: ofm/registration-saga-service:374ca812ed65
+    image: ofm/registration-saga-service:ae6f993f608b
     # Keep the local baseline below the HPA ceiling so a cold start does not
     # immediately consume more host resources than the development machine has.
     replicaCount: 1
@@ -158,7 +158,7 @@ services:
 
   gig-service:
     enabled: true
-    image: ofm/gig-service:374ca812ed65
+    image: ofm/gig-service:ae6f993f608b
     # Local Kafka projection topics are single-partition and the development
     # broker runs one node. Two replicas provide failover without causing the
     # repeated consumer-group rebalances seen with eight idle members.
@@ -175,7 +175,7 @@ services:
 
   file-service:
     enabled: true
-    image: ofm/file-service:374ca812ed65
+    image: ofm/file-service:ae6f993f608b
     replicaCount: 1
     ports:
       - name: grpc
@@ -194,7 +194,7 @@ services:
 
   chat-service:
     enabled: true
-    image: ofm/chat-service:374ca812ed65
+    image: ofm/chat-service:ae6f993f608b
     replicaCount: 1
     ports:
       - name: grpc
@@ -210,7 +210,7 @@ services:
     enabled: true
     stripe:
       fakeEnabled: false
-    image: ofm/payment-service:374ca812ed65
+    image: ofm/payment-service:ae6f993f608b
     replicaCount: 1
     ports:
       - name: http
@@ -232,7 +232,7 @@ services:
 
   review-service:
     enabled: true
-    image: ofm/review-service:374ca812ed65
+    image: ofm/review-service:ae6f993f608b
     replicaCount: 1
     ports:
       - name: grpc
@@ -246,7 +246,7 @@ services:
 
   search-service:
     enabled: true
-    image: ofm/search-service:374ca812ed65
+    image: ofm/search-service:ae6f993f608b
     replicaCount: 1
     ports:
       - name: grpc
@@ -260,7 +260,7 @@ services:
 
   order-service:
     enabled: true
-    image: ofm/order-service:374ca812ed65
+    image: ofm/order-service:ae6f993f608b
     replicaCount: 1
     ports:
       - name: grpc
@@ -274,7 +274,7 @@ services:
 
   order-saga-service:
     enabled: true
-    image: ofm/order-saga-service:374ca812ed65
+    image: ofm/order-saga-service:ae6f993f608b
     replicaCount: 1
     ports:
       - name: grpc
@@ -288,7 +288,7 @@ services:
 
   realtime-service:
     enabled: true
-    image: ofm/realtime-service:374ca812ed65
+    image: ofm/realtime-service:ae6f993f608b
     replicaCount: 1
     ports:
       - name: http
@@ -306,7 +306,7 @@ services:
 
   mail-service:
     enabled: true
-    image: ofm/mail-service:374ca812ed65
+    image: ofm/mail-service:ae6f993f608b
     replicaCount: 1
     ports:
       - name: metrics

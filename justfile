@@ -33,6 +33,7 @@ infra-down:
     {{compose}} down --remove-orphans
     {{mail_realtime_compose}} down --remove-orphans
     {{migration_compose}} down
+    bash ./scripts/infra-down.sh
 
 infra-volumes-delete-all:
     test "$CONFIRM_DELETE_OFM_VOLUMES" = "yes"

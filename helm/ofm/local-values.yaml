@@ -33,7 +33,7 @@ _secrets:
   mail: {}
 
 migrationFailureRelay:
-  image: ofm/migration-bridge:374ca812ed65
+  image: ofm/migration-bridge:7056748045a8
 
 services:
   monolith:

@@ -63,12 +63,12 @@ spec:
         hostnames: [host.k3d.internal, kafka]
       containers:
       - name: load-test-service
-        image: ofm/load-test-service:374ca812ed65
+        image: ofm/load-test-service:ae6f993f608b
         imagePullPolicy: IfNotPresent
         env:
         - {name: RUNNER_NAMESPACE, value: ofm}
         - {name: MAX_VUS, value: "40"}
-        - {name: K6_IMAGE, value: ofm/k6-full-system:b910fe50c1b4}
+        - {name: K6_IMAGE, value: ofm/k6-full-system:ae6f993f608b}
         - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: http://otel-collector.ofm.svc.cluster.local:4318}
         - {name: CLICKHOUSE_URL, value: http://clickhouse:8123}
         - {name: CLICKHOUSE_USER, value: admin}
