@@ -63,16 +63,17 @@ spec:
         hostnames: [host.k3d.internal, kafka]
       containers:
       - name: load-test-service
-        image: ofm/load-test-service:ae6f993f608b
+        image: ofm/load-test-service:151690abda60
         imagePullPolicy: IfNotPresent
         env:
         - {name: RUNNER_NAMESPACE, value: ofm}
         - {name: MAX_VUS, value: "40"}
-        - {name: K6_IMAGE, value: ofm/k6-full-system:ae6f993f608b}
+        - {name: K6_IMAGE, value: ofm/k6-full-system:151690abda60}
         - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: http://otel-collector.ofm.svc.cluster.local:4318}
         - {name: CLICKHOUSE_URL, value: http://clickhouse:8123}
         - {name: CLICKHOUSE_USER, value: admin}
         - {name: CLICKHOUSE_PASSWORD, value: admin}
+        - {name: PROMETHEUS_URL, value: http://prometheus:9090}
         - {name: OFM_AUDIT_MONOLITH_URL, value: "postgres://admin:admin@host-db-bridge.ofm.svc.cluster.local:5433/ofm_monolith?sslmode=disable"}
         - {name: OFM_AUDIT_GIG_URL, value: "postgres://admin:admin@host.k3d.internal:5435/gig_service?sslmode=disable"}
         - {name: OFM_AUDIT_ORDER_URL, value: "postgres://admin:admin@host.k3d.internal:5436/order_service?sslmode=disable"}

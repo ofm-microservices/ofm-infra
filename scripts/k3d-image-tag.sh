@@ -6,9 +6,9 @@ set -euo pipefail
 # tag and therefore cannot reuse an old image accidentally.
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 {
-    find "$repo_root/ofm-common" \
-        "$repo_root" -maxdepth 2 -name Dockerfile \
-        -type f -print
+    find "$repo_root/ofm-common" -type f \
+        ! -path '*/.git/*' ! -path '*/vendor/*' -print
+    find "$repo_root" -maxdepth 2 -name Dockerfile -type f -print
     for service in api-gateway auth-service chat-service file-service gig-service \
         mail-service monolith order-saga-service order-service payment-service \
         realtime-service registration-saga-service review-service search-service \

@@ -111,6 +111,12 @@ ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS projection_completed UIn
 ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS load_shed UInt64 DEFAULT 0;
 ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS projection_audit_pass UInt8 DEFAULT 0;
 ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS projection_audit_json String DEFAULT '';
+ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS fallback_requests UInt64 DEFAULT 0;
+ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS fallback_read_requests UInt64 DEFAULT 0;
+ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS fallback_write_requests UInt64 DEFAULT 0;
+ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS fallback_p95_duration_ms Float64 DEFAULT 0;
+ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS fallback_metrics_available UInt8 DEFAULT 0;
+ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS fallback_metrics_error String DEFAULT '';
 
 ALTER TABLE ofm_business_events ADD COLUMN IF NOT EXISTS event_type String DEFAULT '';
 ALTER TABLE ofm_business_events ADD COLUMN IF NOT EXISTS gig_id String DEFAULT '';

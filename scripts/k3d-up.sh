@@ -154,11 +154,10 @@ if ! "${kubectl_cmd[@]}" get --raw=/apis/metrics.k8s.io/v1beta1 >/dev/null 2>&1;
     exit 1
 fi
 
-# Do not enumerate the persistent broker's topic catalog here.  This stack has
-# many retained topics, and an admin list RPC can be slow or temporarily block
-# during broker recovery even while the broker is healthy.  The compose health
-# check already verifies the listener and controller state; topic creation and
-# connector reconciliation happen independently after deployment.
+# Do not enumerate the persistent broker's topic catalog here. This stack has
+# many retained topics, and admin RPCs can block during broker recovery. The
+# Compose health check verifies listener availability; the Experiment Service
+# checks Kafka protocol readiness and required topic metadata before each run.
 kafka_ready=0
 for _ in {1..90}; do
     if [[ "$(docker inspect -f '{{.State.Health.Status}}' ofm-migration-kafka 2>/dev/null || true)" == "healthy" ]]; then

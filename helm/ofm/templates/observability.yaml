@@ -622,6 +622,7 @@ spec:
         {{- include "ofm.labels" . | nindent 8 }}
       annotations:
         linkerd.io/inject: disabled
+        checksum/load-testing-dashboard: {{ .Files.Get "files/grafana-dashboards/ofm-load-testing.json" | sha256sum }}
     spec:
       containers:
         - name: grafana

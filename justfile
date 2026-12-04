@@ -10,19 +10,18 @@ mail_realtime_compose := "docker compose -f docker-compose.mail-realtime.yaml"
 migration_compose := "docker compose -f docker-compose.migration.yaml -f docker-compose.migration-compact.yaml"
 
 infra-up:
-    {{compose}} up -d --force-recreate --remove-orphans
-    {{mail_realtime_compose}} up -d --force-recreate --remove-orphans
-    {{migration_compose}} up -d --build --force-recreate
+    {{compose}} up -d
+    {{mail_realtime_compose}} up -d
+    {{migration_compose}} up -d --build
     bash ./scripts/infra-up.sh
+    bash ./scripts/k3d-cluster-start.sh
 
 # Start the complete local stack: Docker Compose dependencies first, then k3d.
 run:
     just infra-up
-    just k3d-build-up
 
 # Tear down Kubernetes/k3d and Compose containers while preserving volumes.
 down:
-    just k3d-down
     just infra-down
 
 infra-all:
@@ -30,6 +29,7 @@ infra-all:
     {{migration_compose}} up -d --build --force-recreate
 
 infra-down:
+    bash ./scripts/k3d-cluster-stop.sh
     {{compose}} down --remove-orphans
     {{mail_realtime_compose}} down --remove-orphans
     {{migration_compose}} down
@@ -158,7 +158,7 @@ k3s-build-images service="all":
     bash ./scripts/k3d-build-images.sh {{service}}
 
 k3d-build-up:
-    bash ./scripts/k3d-build-images.sh && bash ./scripts/k3d-import-images.sh && OFM_K3D_IMPORT=0 bash ./scripts/k3d-up.sh
+    image_tag="$(bash ./scripts/k3d-image-tag.sh)" && OFM_K3S_IMAGE_TAG="$image_tag" bash ./scripts/k3d-build-images.sh && OFM_K3S_IMAGE_TAG="$image_tag" bash ./scripts/k3d-import-images.sh && OFM_K3S_IMAGE_TAG="$image_tag" OFM_K3D_IMPORT=0 bash ./scripts/k3d-up.sh
 
 k3s-build-up:
     bash ./scripts/k3s-build-images.sh && bash ./scripts/k3s-import-images.sh && bash ./scripts/k3s-up.sh

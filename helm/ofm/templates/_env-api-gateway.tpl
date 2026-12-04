@@ -46,7 +46,7 @@
 - name: FAULT_INJECTION_TTL
   value: 0s
 - name: FAULT_INJECTION_TEST_TOKEN
-  value: ofm-test-fault-token
+  value: {{ .Values.global.faultInjection.testToken | quote }}
 - name: WS_PATH
   value: /ws
 - name: JWT_ACCESS_SECRET

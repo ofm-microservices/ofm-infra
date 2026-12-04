@@ -12,7 +12,7 @@
   "publication.name": "ofm_monolith_cdc",
   "publication.autocreate.mode": "filtered",
   "slot.name": "ofm_monolith_cdc_v4",
-  "table.include.list": "public.migration_fallback_outbox",
+  "table.include.list": "public.migration_fallback_outbox,public.migration_realtime_outbox",
   "snapshot.mode": "initial",
   "key.converter": "org.apache.kafka.connect.json.JsonConverter",
   "key.converter.schemas.enable": "false",

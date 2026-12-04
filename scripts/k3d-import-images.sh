@@ -40,34 +40,33 @@ if ! k3d cluster list | awk 'NR>1 {print $1}' | grep -qx "$cluster"; then
         --host-alias "${host_ip}:host.k3d.internal"
 fi
 
-import_image() {
-    local service="$1"
-    local image="$2"
+images=(
+    "ofm/monolith:${image_tag}"
+    "ofm/api-gateway:${image_tag}"
+    "ofm/auth-service:${image_tag}"
+    "ofm/user-service:${image_tag}"
+    "ofm/registration-saga-service:${image_tag}"
+    "ofm/gig-service:${image_tag}"
+    "ofm/file-service:${image_tag}"
+    "ofm/chat-service:${image_tag}"
+    "ofm/payment-service:${image_tag}"
+    "ofm/order-service:${image_tag}"
+    "ofm/order-saga-service:${image_tag}"
+    "ofm/review-service:${image_tag}"
+    "ofm/search-service:${image_tag}"
+    "ofm/realtime-service:${image_tag}"
+    "ofm/mail-service:${image_tag}"
+    "ofm/migration-bridge:${image_tag}"
+    "ofm/load-test-service:${image_tag}"
+    "ofm/k6-full-system:${image_tag}"
+)
 
+for image in "${images[@]}"; do
     if ! docker image inspect "$image" >/dev/null 2>&1; then
         echo "missing local docker image: $image" >&2
         exit 1
     fi
+done
 
-    echo "== import $image into k3d cluster $cluster =="
-    k3d image import -c "$cluster" "$image"
-}
-
-import_image "monolith" "ofm/monolith:${image_tag}"
-import_image "api-gateway" "ofm/api-gateway:${image_tag}"
-import_image "auth-service" "ofm/auth-service:${image_tag}"
-import_image "user-service" "ofm/user-service:${image_tag}"
-import_image "registration-saga-service" "ofm/registration-saga-service:${image_tag}"
-import_image "gig-service" "ofm/gig-service:${image_tag}"
-import_image "file-service" "ofm/file-service:${image_tag}"
-import_image "chat-service" "ofm/chat-service:${image_tag}"
-import_image "payment-service" "ofm/payment-service:${image_tag}"
-import_image "order-service" "ofm/order-service:${image_tag}"
-import_image "order-saga-service" "ofm/order-saga-service:${image_tag}"
-import_image "review-service" "ofm/review-service:${image_tag}"
-import_image "search-service" "ofm/search-service:${image_tag}"
-import_image "realtime-service" "ofm/realtime-service:${image_tag}"
-import_image "mail-service" "ofm/mail-service:${image_tag}"
-import_image "migration-bridge" "ofm/migration-bridge:${image_tag}"
-import_image "load-test-service" "ofm/load-test-service:${image_tag}"
-import_image "k6-full-system" "ofm/k6-full-system:${image_tag}"
+echo "== import ${#images[@]} tagged OFM images into k3d cluster $cluster =="
+k3d image import -c "$cluster" "${images[@]}"

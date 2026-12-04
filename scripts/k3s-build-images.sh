@@ -16,7 +16,10 @@ build_image() {
     local context="${4:-.}"
 
     echo "== build $service =="
-    docker build -t "$image" -f "$repo_root/$dockerfile" "$repo_root/$context"
+    # The local Docker bridge cannot reach the host's configured DNS server on
+    # some developer networks. Host networking lets build steps resolve Go
+    # modules the same way the host does.
+    docker build --network=host -t "$image" -f "$repo_root/$dockerfile" "$repo_root/$context"
 
     if [[ "$import_images" == "1" ]]; then
         echo "== import $image into k3s =="

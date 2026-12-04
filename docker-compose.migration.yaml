@@ -63,12 +63,15 @@ services:
     volumes:
       - migration_kafka_data:/var/lib/kafka/data
     healthcheck:
-      # Use a lightweight protocol request; listing all consumer groups is too
-      # slow on the local broker and can keep a healthy broker in `starting`.
-      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server 127.0.0.1:19092 >/dev/null 2>&1"]
-      interval: 5s
-      timeout: 10s
-      retries: 36
+      # Keep Docker health focused on listener availability. Kafka protocol
+      # readiness, including required topic metadata, is verified by the
+      # Experiment Service before it starts a run. Starting a JVM CLI for each
+      # health probe starves this CPU-limited broker during consumer churn.
+      test: ["CMD-SHELL", "/bin/bash -ec 'echo > /dev/tcp/127.0.0.1/19092'"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 60s
 
   kafka-topic-init:
     image: apache/kafka:3.9.0
@@ -83,7 +86,7 @@ services:
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
-        until /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --list >/dev/null 2>&1; do sleep 2; done
+        until /bin/bash -ec 'echo > /dev/tcp/kafka/19092' >/dev/null 2>&1; do sleep 2; done
         ensure_topic() {
           topic="$1"
           partitions="$2"
@@ -93,7 +96,18 @@ services:
             # Connect refuses to start when its compacted state topic already
             # exists with cleanup.policy=delete, so reconcile the policy too.
             if [ "$${cleanup}" = "compact" ]; then
-              /opt/kafka/bin/kafka-configs.sh --bootstrap-server kafka:19092 --alter --entity-type topics --entity-name "$${topic}" --add-config cleanup.policy=compact >/dev/null || true
+              policy_ready=0
+              for attempt in $$(seq 1 30); do
+                if /opt/kafka/bin/kafka-configs.sh --bootstrap-server kafka:19092 --alter --entity-type topics --entity-name "$${topic}" --add-config cleanup.policy=compact >/dev/null 2>&1; then
+                  policy_ready=1
+                  break
+                fi
+                sleep 2
+              done
+              if [ "$${policy_ready}" != "1" ]; then
+                echo "failed to set cleanup.policy=compact for $${topic}" >&2
+                return 1
+              fi
             fi
             current_partitions="$$(/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --describe --topic "$${topic}" 2>/dev/null | awk -F'PartitionCount: ' 'NR==1 {split($$2,a," "); print a[1]}')"
             if [ -n "$${current_partitions}" ] && [ "$${current_partitions}" -lt "$${partitions}" ]; then
@@ -122,10 +136,22 @@ services:
         # delete-policy offsets topic and Connect refuses to boot after a
         # host restart.
         for topic in ofm-connect-configs ofm-connect-offsets ofm-connect-status ofm-monolith-connect-configs ofm-monolith-connect-offsets ofm-monolith-connect-status; do
-          ensure_topic "$${topic}" 1 compact || true
+          ensure_topic "$${topic}" 1 compact || exit 1
+        done
+        # Debezium's PostgreSQL source topics must exist before any bridge
+        # subscribes. Otherwise kafka-go can join a group while the topic has
+        # no partitions and remain idle until a rebalance. These are event
+        # streams, so retain records with the broker's normal delete policy.
+        for topic in \
+          cdc.monolith.public.migration_fallback_outbox cdc.monolith.public.migration_realtime_outbox \
+          cdc.auth.public.outbox_events cdc.user.public.outbox_events \
+          cdc.gig.public.outbox_events cdc.order.public.outbox_events \
+          cdc.payment.public.outbox_events cdc.review.public.outbox_events \
+          migration-chat.public.outbox_events migration-file.public.outbox_events \
+          migration-order-saga.public.outbox_events migration-registration-saga.public.outbox_events; do
+          ensure_topic "$${topic}" 1 delete || true
         done
         for topic in \
-          cdc.monolith.public.migration_fallback_outbox \
           saga.user.create saga.user.create.result \
           saga.auth.create_pending_registration saga.auth.create_pending_registration.result \
           mail.send mail.send.result realtime migration.chat-service.chat.changed migration.registration.code.sent migration.registration.completed migration.registration.failed \

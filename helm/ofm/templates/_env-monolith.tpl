@@ -6,6 +6,8 @@
 {{- end }}
 - name: APP_ENV
   value: k3d
+- name: AUTH_FIXED_VERIFICATION_CODE
+  value: {{ .Values.services.monolith.auth.fixedVerificationCode | default "" | quote }}
 - name: LOG_LEVEL
   value: info
 - name: HTTP_HOST
@@ -36,6 +38,8 @@
   value: {{ default false .Values.services.monolith.stripe.fakeEnabled | quote }}
 - name: JWT_SECRET
   value: {{ required "global.jwt.accessSecret is required" .Values.global.jwt.accessSecret | quote }}
+- name: CHAT_MESSAGE_SECRET
+  value: {{ required "global.chat.messageSecret is required" .Values.global.chat.messageSecret | quote }}
 - name: ACCESS_TOKEN_EXPIRATION
   value: "15"
 - name: REFRESH_TOKEN_EXPIRATION
@@ -52,6 +56,14 @@
   value: 5m
 - name: FILE_SERVER_HOST
   value: http://{{ $host }}:9006/ofm-files
+- name: RUSTFS_ENDPOINT
+  value: http://{{ $host }}:9006
+- name: RUSTFS_ACCESS_KEY
+  value: rustfsadmin
+- name: RUSTFS_SECRET_KEY
+  value: rustfsadmin
+- name: RUSTFS_REGION
+  value: us-east-1
 - name: AWS_BUCKET
   value: ofm-files
 - name: MONOLITH_RATE_LIMIT_BYPASS_TOKEN

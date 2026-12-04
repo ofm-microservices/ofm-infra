@@ -33,12 +33,14 @@ _secrets:
   mail: {}
 
 migrationFailureRelay:
-  image: ofm/migration-bridge:7056748045a8
+  image: ofm/migration-bridge:ff9ff504450f
 
 services:
   monolith:
     enabled: true
     replicaCount: 3
+    auth:
+      fixedVerificationCode: "123456"
     stripe:
       fakeEnabled: true
     autoscaling:

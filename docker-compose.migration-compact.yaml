@@ -31,6 +31,8 @@ services:
     depends_on:
       kafka:
         condition: service_healthy
+      kafka-topic-init:
+        condition: service_completed_successfully
     volumes:
       - ./migration/debezium-postgres/monolith-connector.json:/monolith-connector.json:ro
     healthcheck:
@@ -69,16 +71,20 @@ services:
     depends_on:
       kafka:
         condition: service_healthy
+      kafka-topic-init:
+        condition: service_completed_successfully
     environment:
       KAFKA_HEAP_OPTS: -Xms256m -Xmx768m
       KAFKA_OPTS: -Djava.awt.headless=true
+      KAFKA_LOG4J_OPTS: -Dlog4j.configuration=file:/kafka/config/log4j.properties
       KAFKA_BROKERS: kafka:19092
       CONNECT_REST_PORT: 8083
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8083/ >/dev/null"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8083/connectors >/dev/null"]
       interval: 10s
       timeout: 5s
-      retries: 12
+      retries: 18
+      start_period: 180s
     volumes:
       - ./migration/debezium-server/application.properties:/kafka/config/connect-standalone.properties:ro
       - ./migration/debezium-server:/kafka/config/ofm-connectors:ro
@@ -88,9 +94,18 @@ services:
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
-        until /kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --list >/dev/null 2>&1; do sleep 2; done
+        until /bin/bash -ec 'echo > /dev/tcp/kafka/19092' >/dev/null 2>&1; do sleep 2; done
         /kafka/bin/connect-distributed.sh /kafka/config/distributed.properties &
         worker=$$!
+        while ! curl -fsS http://127.0.0.1:8083/connectors >/dev/null 2>&1; do
+          if ! kill -0 "$$worker" 2>/dev/null; then
+            worker_exit=0
+            wait "$$worker" || worker_exit=$$?
+            echo "Debezium Connect worker exited before REST API became ready (exit=$$worker_exit)" >&2
+            exit "$$worker_exit"
+          fi
+          sleep 2
+        done
         sh /kafka/config/register-connectors.sh
         wait $$worker
 
@@ -133,7 +148,7 @@ services:
     build:
       context: ..
       dockerfile: ofm-migration-bridge/Dockerfile
-    image: ofm/migration-bridge:7056748045a8
+    image: ofm/migration-bridge:b1e8ef8aa3f1
     container_name: ofm-migration-bridge
     restart: unless-stopped
     mem_limit: 256m
@@ -171,7 +186,7 @@ services:
       - "host.k3d.internal:host-gateway"
     environment:
       MIGRATION_KAFKA_BROKERS: kafka:19092
-      MIGRATION_KAFKA_SOURCE_TOPICS: cdc.monolith.public.migration_fallback_outbox
+      MIGRATION_KAFKA_SOURCE_TOPICS: cdc.monolith.public.migration_fallback_outbox,cdc.monolith.public.migration_realtime_outbox
       MIGRATION_KAFKA_CONSUMER_GROUP: migration-recovery-cdc-v1
       MIGRATION_KAFKA_START_OFFSET: earliest
       MIGRATION_SCHEMA_REGISTRY_URL: http://migration-schema-registry:8080/apis/registry/v3
@@ -193,7 +208,7 @@ services:
     build:
       context: ..
       dockerfile: ofm-migration-bridge/Dockerfile
-    image: ofm/migration-bridge:7056748045a8
+    image: ofm/migration-bridge:b1e8ef8aa3f1
     container_name: ofm-migration-recovery-bridge-live
     restart: unless-stopped
     mem_limit: 256m
@@ -202,7 +217,7 @@ services:
       - "host.k3d.internal:host-gateway"
     environment:
       MIGRATION_KAFKA_BROKERS: kafka:19092
-      MIGRATION_KAFKA_SOURCE_TOPICS: cdc.monolith.public.migration_fallback_outbox
+      MIGRATION_KAFKA_SOURCE_TOPICS: cdc.monolith.public.migration_fallback_outbox,cdc.monolith.public.migration_realtime_outbox
       MIGRATION_KAFKA_CONSUMER_GROUP: migration-recovery-cdc-live-v2
       MIGRATION_KAFKA_START_OFFSET: earliest
       MIGRATION_SCHEMA_REGISTRY_URL: http://migration-schema-registry:8080/apis/registry/v3
@@ -222,7 +237,7 @@ services:
     build:
       context: ..
       dockerfile: ofm-migration-bridge/Dockerfile
-    image: ofm/migration-bridge:7056748045a8
+    image: ofm/migration-bridge:b1e8ef8aa3f1
     container_name: ofm-migration-postgres-bridge
     restart: unless-stopped
     mem_limit: 128m

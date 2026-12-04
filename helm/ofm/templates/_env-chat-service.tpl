@@ -34,7 +34,7 @@
 - name: CURSOR_SECRET
   value: 4b0970e1c2d84722a07a3d05df6017f7c6d1b424f8ce3a2ef3a4283d1d26f8d8
 - name: CRYPTO_SECRET
-  value: 2a59d60bc59eeb3474eb0beeb1656d1c6b1745d522857e86f6e8a83f44b8800d
+  value: {{ required "global.chat.messageSecret is required" .Values.global.chat.messageSecret | quote }}
 - name: FILE_SERVICE_ADDRESS
   value: file-service.{{ .Release.Namespace }}.svc.{{ .Values.global.clusterDomain }}:9504
 - name: NATS_USER
