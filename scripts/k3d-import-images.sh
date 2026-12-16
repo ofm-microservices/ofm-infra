@@ -8,7 +8,9 @@ cluster_subnet="${OFM_K3D_SUBNET:-172.22.0.0/16}"
 clickhouse_data="${OFM_K3D_CLICKHOUSE_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/ofm/k3d/clickhouse}"
 clickhouse_node_path="/var/lib/ofm/clickhouse-persistent"
 mkdir -p "$clickhouse_data"
-chmod 0777 "$clickhouse_data"
+if [[ "$(stat -c '%a' "$clickhouse_data")" != "777" ]]; then
+    chmod 0777 "$clickhouse_data"
+fi
 clickhouse_data="$(cd "$clickhouse_data" && pwd -P)"
 
 resolve_host_ip() {

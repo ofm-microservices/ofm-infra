@@ -18,6 +18,8 @@ spec:
         metadata:
           labels:
             app.kubernetes.io/component: migration-failure-relay
+          annotations:
+            linkerd.io/inject: disabled
         spec:
           restartPolicy: OnFailure
           hostAliases:
