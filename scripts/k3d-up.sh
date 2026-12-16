@@ -11,13 +11,14 @@ kubeconfig="${OFM_K3D_KUBECONFIG:-$HOME/.kube/k3d-ofm.yaml}"
 clickhouse_data="${OFM_K3D_CLICKHOUSE_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/ofm/k3d/clickhouse}"
 clickhouse_node_path="/var/lib/ofm/clickhouse-persistent"
 mkdir -p "$clickhouse_data"
-chmod 0777 "$clickhouse_data"
+if [[ "$(stat -c '%a' "$clickhouse_data")" != "777" ]]; then
+    chmod 0777 "$clickhouse_data"
+fi
 clickhouse_data="$(cd "$clickhouse_data" && pwd -P)"
 # k3d nodes have their own image store. Import local hash-tagged images by
 # default so a host reboot cannot leave a rollout trying to pull from Docker
 # Hub. Set OFM_K3D_IMPORT=0 only when the images are already present in k3d.
 import_images="${OFM_K3D_IMPORT:-1}"
-run_linkerd_proxy_check="${OFM_K3D_LINKERD_PROXY_CHECK:-0}"
 services_to_manage=(
     monolith
     api-gateway
@@ -33,6 +34,7 @@ services_to_manage=(
     search-service
     realtime-service
     mail-service
+    load-test-service
     prometheus
     tempo
     otel-collector
@@ -203,26 +205,34 @@ fi
 
 clear_auth_migration_lock
 
-if command -v linkerd >/dev/null 2>&1; then
-    if ! "${kubectl_cmd[@]}" -n linkerd get configmap linkerd-config >/dev/null 2>&1; then
-        "${kubectl_cmd[@]}" apply --server-side --force-conflicts -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.2.1/standard-install.yaml
-        linkerd install --crds | "${kubectl_cmd[@]}" apply -f -
-        linkerd install | "${kubectl_cmd[@]}" apply -f -
-        "${kubectl_cmd[@]}" -n linkerd rollout status deploy/linkerd-identity --timeout=600s
-        "${kubectl_cmd[@]}" -n linkerd rollout status deploy/linkerd-destination --timeout=600s
-        "${kubectl_cmd[@]}" -n linkerd rollout status deploy/linkerd-proxy-injector --timeout=600s
-    fi
+linkerd_bin="$(bash "$repo_root/ofm-infra/scripts/linkerd-cli.sh")"
+if ! "${kubectl_cmd[@]}" -n linkerd get configmap linkerd-config >/dev/null 2>&1; then
+    "${kubectl_cmd[@]}" apply --server-side --force-conflicts -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.2.1/standard-install.yaml
+    "$linkerd_bin" --kubeconfig "$kubeconfig" check --pre
+    "$linkerd_bin" install --crds | "${kubectl_cmd[@]}" apply -f -
+    "$linkerd_bin" install | "${kubectl_cmd[@]}" apply -f -
 fi
+
+# Do not proceed with an unmeshed release. A missing or unhealthy injector,
+# identity service, or proxy must fail `just up` before application workloads
+# are deployed.
+"${kubectl_cmd[@]}" -n linkerd wait --for=condition=Available deployment --all --timeout=600s
+"${kubectl_cmd[@]}" -n linkerd rollout status deploy/linkerd-identity --timeout=600s
+"${kubectl_cmd[@]}" -n linkerd rollout status deploy/linkerd-destination --timeout=600s
+"${kubectl_cmd[@]}" -n linkerd rollout status deploy/linkerd-proxy-injector --timeout=600s
+"$linkerd_bin" --kubeconfig "$kubeconfig" check
 
 # Keep Linkerd discovery/policy highly available during local load tests. A
 # single control-plane pod can be evicted or fail probes under k3d pressure,
 # which turns healthy application calls into cascading gRPC Unavailable errors.
 if "${kubectl_cmd[@]}" -n linkerd get deployment linkerd-destination >/dev/null 2>&1; then
     "${kubectl_cmd[@]}" -n linkerd scale deployment/linkerd-destination --replicas=2 >/dev/null
+    "${kubectl_cmd[@]}" -n linkerd rollout status deploy/linkerd-destination --timeout=600s
 fi
 
 "${kubectl_cmd[@]}" get namespace "$namespace" >/dev/null 2>&1 || "${kubectl_cmd[@]}" create namespace "$namespace"
 "${kubectl_cmd[@]}" label namespace "$namespace" linkerd.io/inject=enabled --overwrite
+"${kubectl_cmd[@]}" annotate namespace "$namespace" linkerd.io/inject=enabled --overwrite
 "${kubectl_cmd[@]}" label namespace "$namespace" app.kubernetes.io/managed-by=Helm --overwrite
 "${kubectl_cmd[@]}" annotate namespace "$namespace" meta.helm.sh/release-name="$release" meta.helm.sh/release-namespace="$namespace" --overwrite
 
@@ -283,8 +293,35 @@ done
 
 ofm_file_service_port_forward_start
 
-if [[ "$run_linkerd_proxy_check" == "1" ]] && command -v linkerd >/dev/null 2>&1; then
-    linkerd --kubeconfig "$kubeconfig" check --proxy --namespace "$namespace"
-fi
+# Namespace injection is the safety net; assert that admission actually added
+# a proxy to every service pod before reporting a successful deployment.
+for svc in "${services_to_manage[@]}"; do
+    [[ "$svc" == prometheus || "$svc" == tempo || "$svc" == otel-collector || "$svc" == clickhouse || "$svc" == grafana ]] && continue
+    pod_containers="$("${kubectl_cmd[@]}" -n "$namespace" get pods -l "app.kubernetes.io/component=$svc" -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{range .spec.containers[*]}{.name}{" "}{end}{range .spec.initContainers[*]}{.name}{" "}{end}{"\n"}{end}')"
+    if [[ -z "$pod_containers" ]]; then
+        echo "no pods found for meshed service '$svc'" >&2
+        exit 1
+    fi
+    missing_proxy=0
+    while IFS=$'\t' read -r pod containers; do
+        if [[ " $containers " != *" linkerd-proxy "* ]]; then
+            echo "restarting '$svc' so Linkerd can inject its proxy into pod '$pod'" >&2
+            missing_proxy=1
+        fi
+    done <<< "$pod_containers"
+    if [[ "$missing_proxy" == "1" ]]; then
+        "${kubectl_cmd[@]}" -n "$namespace" rollout restart "deployment/$svc"
+        "${kubectl_cmd[@]}" -n "$namespace" rollout status "deployment/$svc" --timeout=600s
+    fi
+    pod_containers="$("${kubectl_cmd[@]}" -n "$namespace" get pods -l "app.kubernetes.io/component=$svc" -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{range .spec.containers[*]}{.name}{" "}{end}{range .spec.initContainers[*]}{.name}{" "}{end}{"\n"}{end}')"
+    while IFS=$'\t' read -r pod containers; do
+        if [[ " $containers " != *" linkerd-proxy "* ]]; then
+            echo "pod '$pod' for service '$svc' has no Linkerd proxy; refusing to report mTLS readiness" >&2
+            exit 1
+        fi
+    done <<< "$pod_containers"
+done
+
+"$linkerd_bin" --kubeconfig "$kubeconfig" check --proxy --namespace "$namespace"
 
 echo "k3d release '$release' deployed in namespace '$namespace' using cluster '$cluster'"
