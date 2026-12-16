@@ -55,7 +55,13 @@ spec:
   replicas: 1
   selector: {matchLabels: {app: load-test-service}}
   template:
-    metadata: {labels: {app: load-test-service}}
+    metadata:
+      labels:
+        app: load-test-service
+        app.kubernetes.io/component: load-test-service
+      annotations:
+        linkerd.io/inject: enabled
+        config.linkerd.io/skip-outbound-ports: "{{ .Values.global.linkerd.skipOutboundPorts }}"
     spec:
       serviceAccountName: load-test-service
       tolerations:
