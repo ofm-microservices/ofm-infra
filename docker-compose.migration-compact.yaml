@@ -36,10 +36,19 @@ services:
     volumes:
       - ./migration/debezium-postgres/monolith-connector.json:/monolith-connector.json:ro
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8083/connectors >/dev/null"]
+      # The REST listener comes up before the source connector and its task.
+      # Gate the local stack on the actual fallback CDC path, or experiments
+      # can start while the connector list is still empty.
+      test:
+        - CMD-SHELL
+        - >-
+          status="$$(curl -fsS http://127.0.0.1:8083/connectors/monolith-fallback-cdc-v4/status)" &&
+          printf '%s' "$$status" | grep -Eq '"connector"[[:space:]]*:[[:space:]]*\{[^}]*"state"[[:space:]]*:[[:space:]]*"RUNNING"' &&
+          printf '%s' "$$status" | grep -Eq '"tasks"[[:space:]]*:[[:space:]]*\[[^]]*\{[^}]*"state"[[:space:]]*:[[:space:]]*"RUNNING"'
       interval: 10s
       timeout: 5s
-      retries: 20
+      retries: 24
+      start_period: 180s
     entrypoint: ["/bin/bash", "-ec"]
     command:
       - |
@@ -129,7 +138,7 @@ services:
   migration-health-exporter:
     build:
       context: observability/migration-health-exporter
-    image: ofm/migration-health-exporter:7056748045a8
+    image: ofm/migration-health-exporter:1c5a6f508299
     container_name: ofm-migration-health-exporter
     restart: unless-stopped
     mem_limit: 64m
@@ -148,7 +157,7 @@ services:
     build:
       context: ..
       dockerfile: ofm-migration-bridge/Dockerfile
-    image: ofm/migration-bridge:b1e8ef8aa3f1
+    image: ofm/migration-bridge:1c5a6f508299
     container_name: ofm-migration-bridge
     restart: unless-stopped
     mem_limit: 256m
@@ -208,7 +217,7 @@ services:
     build:
       context: ..
       dockerfile: ofm-migration-bridge/Dockerfile
-    image: ofm/migration-bridge:b1e8ef8aa3f1
+    image: ofm/migration-bridge:1c5a6f508299
     container_name: ofm-migration-recovery-bridge-live
     restart: unless-stopped
     mem_limit: 256m
@@ -226,6 +235,8 @@ services:
     ports:
       - "9608:9608"
     depends_on:
+      migration-monolith-debezium:
+        condition: service_healthy
       migration-schema-registry:
         condition: service_started
       kafka-topic-init:
@@ -237,7 +248,7 @@ services:
     build:
       context: ..
       dockerfile: ofm-migration-bridge/Dockerfile
-    image: ofm/migration-bridge:b1e8ef8aa3f1
+    image: ofm/migration-bridge:1c5a6f508299
     container_name: ofm-migration-postgres-bridge
     restart: unless-stopped
     mem_limit: 128m

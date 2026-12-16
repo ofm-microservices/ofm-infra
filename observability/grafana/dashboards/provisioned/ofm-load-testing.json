@@ -260,7 +260,7 @@
     {
       "id": 5,
       "type": "stat",
-      "title": "Projection pending",
+      "title": "Total successful HTTP requests",
       "gridPos": {
         "h": 5,
         "w": 4,
@@ -273,7 +273,7 @@
       },
       "targets": [
         {
-          "rawSql": "SELECT projection_pending FROM ofm_load_test_runs WHERE run_id='$run_id' ORDER BY started_at DESC LIMIT 1",
+          "rawSql": "SELECT if(http_request_metrics_version >= 2, toNullable(microservice_http_requests + monolith_http_requests), NULL) AS value FROM ofm_load_test_runs WHERE run_id='$run_id' ORDER BY started_at DESC LIMIT 1",
           "format": "table"
         }
       ],

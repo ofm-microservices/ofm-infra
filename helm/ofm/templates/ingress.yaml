@@ -1,6 +1,11 @@
+{{- $first := true }}
 {{- range $name, $svc := .Values.services }}
 {{- $ing := $svc.ingress | default dict }}
 {{- if and $svc.enabled $ing.enabled }}
+{{- if not $first }}
+---
+{{- end }}
+{{- $first = false }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -23,6 +28,17 @@ spec:
                 name: {{ $name }}
                 port:
                   number: {{ (index $svc.ports 0).servicePort }}
----
+    {{- range $host := $ing.additionalHosts }}
+    - host: {{ $host }}
+      http:
+        paths:
+          - path: {{ $svc.ingress.path | default "/" }}
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ $name }}
+                port:
+                  number: {{ (index $svc.ports 0).servicePort }}
+    {{- end }}
 {{- end }}
 {{- end }}

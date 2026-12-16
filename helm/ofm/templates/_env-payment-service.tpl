@@ -8,10 +8,6 @@
   value: local
 - name: APP_LOG_LEVEL
   value: info
-- name: HTTP_HOST
-  value: 0.0.0.0
-- name: HTTP_PORT
-  value: "8081"
 - name: GRPC_HOST
   value: 0.0.0.0
 - name: GRPC_PORT
@@ -52,10 +48,6 @@
   value: {{ default "" $paymentSecrets.stripeSecretKey }}
 - name: STRIPE_FAKE_ENABLED
   value: {{ default false $stripe.fakeEnabled | quote }}
-- name: STRIPE_PAYMENT_WEBHOOK_SECRET
-  value: {{ default "" $paymentSecrets.checkoutWebhookSecret }}
-- name: STRIPE_FREELANCER_ONBOARDING_WEBHOOK_SECRET
-  value: {{ default "" $paymentSecrets.connectWebhookSecret }}
 - name: STRIPE_CONNECT_RETURN_URL
   value: {{ default "http://api.ofm.local/v1/freelancer/onboarding/return" $stripe.connectReturnURL }}
 - name: STRIPE_CONNECT_REFRESH_URL

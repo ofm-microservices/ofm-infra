@@ -1,4 +1,4 @@
-{{- if (index .Values.services "file-service").enabled }}
+{{- if and (index .Values.services "file-service").enabled (.Capabilities.APIVersions.Has "linkerd.io/v1alpha2/ServiceProfile") }}
 apiVersion: linkerd.io/v1alpha2
 kind: ServiceProfile
 metadata:

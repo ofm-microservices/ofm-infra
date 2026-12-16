@@ -90,9 +90,9 @@ spec:
             - name: CIRCUIT_BREAKER_RESET_TIMEOUT
               value: 30s
             - name: CIRCUIT_BREAKER_CALL_TIMEOUT
-              # A dead dependency must fail before the public HTTP deadline so
-              # the gateway can execute its compatibility fallback.
-              value: 4s
+              # Keep the caller's deadline across service hops so an unavailable
+              # dependency fails promptly instead of adding a second timeout.
+              value: "0"
             {{- if has $name (list "auth-service" "user-service" "registration-saga-service" "gig-service" "file-service" "order-saga-service" "order-service" "chat-service" "payment-service" "review-service" "search-service") }}
             - name: FAULT_INJECTION_ENABLED
               value: {{ $.Values.global.faultInjection.enabled | quote }}

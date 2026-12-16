@@ -7,6 +7,10 @@ global:
   chat:
     messageSecret: "2a59d60bc59eeb3474eb0beeb1656d1c6b1745d522857e86f6e8a83f44b8800d"
   namespace: ofm
+  k3dServerNode: k3d-ofm-server-0
+  clickhouseHostPath:
+    enabled: false
+  imagePullPolicy: Never
   # Transport request/event payload diagnostics are opt-in and intended for
   # local development only. Production values must override this to production.
   observabilityMode: production
@@ -53,6 +57,7 @@ global:
     grafana:
       image: grafana/grafana:12.3.0
       plugins: grafana-clickhouse-datasource
+      adminPassword: admin
     prometheus:
       image: prom/prometheus:v3.7.3
     tempo:
@@ -64,7 +69,7 @@ global:
 
 migrationFailureRelay:
   enabled: true
-  image: ofm/migration-bridge:ff9ff504450f
+  image: ofm/migration-bridge:717fc7babb6f
   schedule: "*/1 * * * *"
   databaseName: ofm_monolith
   databasePort: 5433
@@ -84,7 +89,7 @@ services:
       fixedVerificationCode: ""
     stripe:
       fakeEnabled: false
-    image: ofm/monolith:ff9ff504450f
+    image: ofm/monolith:4fe8dc4ec2be
     replicaCount: 1
     ports:
       - name: http
@@ -98,7 +103,7 @@ services:
 
   api-gateway:
     enabled: true
-    image: ofm/api-gateway:ff9ff504450f
+    image: ofm/api-gateway:d9a8e0260b88
     replicaCount: 1
     ports:
       - name: http
@@ -116,7 +121,7 @@ services:
 
   auth-service:
     enabled: true
-    image: ofm/auth-service:ff9ff504450f
+    image: ofm/auth-service:717fc7babb6f
     replicaCount: 1
     ports:
       - name: grpc
@@ -130,7 +135,7 @@ services:
 
   user-service:
     enabled: true
-    image: ofm/user-service:ff9ff504450f
+    image: ofm/user-service:717fc7babb6f
     replicaCount: 1
     ports:
       - name: grpc
@@ -144,7 +149,7 @@ services:
 
   registration-saga-service:
     enabled: true
-    image: ofm/registration-saga-service:ff9ff504450f
+    image: ofm/registration-saga-service:717fc7babb6f
     # Keep the local baseline below the HPA ceiling so a cold start does not
     # immediately consume more host resources than the development machine has.
     replicaCount: 1
@@ -165,7 +170,7 @@ services:
 
   gig-service:
     enabled: true
-    image: ofm/gig-service:ff9ff504450f
+    image: ofm/gig-service:717fc7babb6f
     # Local Kafka projection topics are single-partition and the development
     # broker runs one node. Two replicas provide failover without causing the
     # repeated consumer-group rebalances seen with eight idle members.
@@ -182,7 +187,7 @@ services:
 
   file-service:
     enabled: true
-    image: ofm/file-service:ff9ff504450f
+    image: ofm/file-service:717fc7babb6f
     replicaCount: 1
     ports:
       - name: grpc
@@ -201,7 +206,7 @@ services:
 
   chat-service:
     enabled: true
-    image: ofm/chat-service:ff9ff504450f
+    image: ofm/chat-service:717fc7babb6f
     replicaCount: 1
     ports:
       - name: grpc
@@ -217,13 +222,9 @@ services:
     enabled: true
     stripe:
       fakeEnabled: false
-    image: ofm/payment-service:ff9ff504450f
+    image: ofm/payment-service:b612d28118c8
     replicaCount: 1
     ports:
-      - name: http
-        containerPort: 8081
-        servicePort: 8081
-        protocol: TCP
       - name: grpc
         containerPort: 9506
         servicePort: 9506
@@ -233,13 +234,13 @@ services:
         servicePort: 9609
         protocol: TCP
     ingress:
-      enabled: true
+      enabled: false
       host: payment.ofm.local
       path: /
 
   review-service:
     enabled: true
-    image: ofm/review-service:ff9ff504450f
+    image: ofm/review-service:717fc7babb6f
     replicaCount: 1
     ports:
       - name: grpc
@@ -253,7 +254,7 @@ services:
 
   search-service:
     enabled: true
-    image: ofm/search-service:ff9ff504450f
+    image: ofm/search-service:717fc7babb6f
     replicaCount: 1
     ports:
       - name: grpc
@@ -267,7 +268,7 @@ services:
 
   order-service:
     enabled: true
-    image: ofm/order-service:ff9ff504450f
+    image: ofm/order-service:717fc7babb6f
     replicaCount: 1
     ports:
       - name: grpc
@@ -281,7 +282,7 @@ services:
 
   order-saga-service:
     enabled: true
-    image: ofm/order-saga-service:ff9ff504450f
+    image: ofm/order-saga-service:717fc7babb6f
     replicaCount: 1
     ports:
       - name: grpc
@@ -295,7 +296,7 @@ services:
 
   realtime-service:
     enabled: true
-    image: ofm/realtime-service:ff9ff504450f
+    image: ofm/realtime-service:717fc7babb6f
     replicaCount: 1
     ports:
       - name: http
@@ -313,7 +314,7 @@ services:
 
   mail-service:
     enabled: true
-    image: ofm/mail-service:ff9ff504450f
+    image: ofm/mail-service:717fc7babb6f
     replicaCount: 1
     ports:
       - name: metrics

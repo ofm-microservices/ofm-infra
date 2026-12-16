@@ -2,6 +2,7 @@ set shell := ["zsh", "-cu"]
 set dotenv-load := true
 
 compose := "docker compose -f docker-compose.postgres.yaml -f docker-compose.search-service.yaml -f docker-compose.migration.yaml -f docker-compose.monolith.yaml"
+startup_compose := "docker compose -f docker-compose.postgres.yaml -f docker-compose.search-service.yaml -f docker-compose.monolith.yaml"
 asyncapi_compose := "docker compose -f docker-compose.asyncapi.yaml"
 swagger_compose := "docker compose -f docker-compose.swagger.yaml"
 grpc_docs_compose := "docker compose -f docker-compose.grpc-docs.yaml"
@@ -10,17 +11,27 @@ mail_realtime_compose := "docker compose -f docker-compose.mail-realtime.yaml"
 migration_compose := "docker compose -f docker-compose.migration.yaml -f docker-compose.migration-compact.yaml"
 
 infra-up:
-    {{compose}} up -d
+    {{startup_compose}} up -d
     {{mail_realtime_compose}} up -d
-    {{migration_compose}} up -d --build
     bash ./scripts/infra-up.sh
     bash ./scripts/k3d-cluster-start.sh
 
-# Start the complete local stack: Docker Compose dependencies first, then k3d.
-run:
+# Build the local release, create/import the k3d cluster, start dependencies,
+# then deploy the matching images to Kubernetes.
+up:
+    just k3d-build-images
+    just k3d-import-images
     just infra-up
+    OFM_K3D_IMPORT=0 bash ./scripts/k3d-up.sh
+    {{migration_compose}} up -d --build --wait --no-deps migration-debezium
+    {{migration_compose}} up -d --build --wait --no-deps --force-recreate migration-monolith-debezium
+    {{migration_compose}} up -d --build --wait --no-deps migration-cdc-reconciler migration-health-exporter migration-bridge migration-recovery-bridge-live migration-postgres-bridge
 
-# Tear down Kubernetes/k3d and Compose containers while preserving volumes.
+# Keep the previous startup command as an alias for the complete workflow.
+run:
+    just up
+
+# Delete the Kubernetes/k3d cluster and tear down Compose containers while preserving ClickHouse data and Compose volumes.
 down:
     just infra-down
 
@@ -29,7 +40,7 @@ infra-all:
     {{migration_compose}} up -d --build --force-recreate
 
 infra-down:
-    bash ./scripts/k3d-cluster-stop.sh
+    bash ./scripts/k3d-down.sh
     {{compose}} down --remove-orphans
     {{mail_realtime_compose}} down --remove-orphans
     {{migration_compose}} down
@@ -134,7 +145,7 @@ payment-infra-up:
     bash ./scripts/payment-infra-up.sh
 
 payment-webhook-ngrok:
-    ingress_ip="$(kubectl --kubeconfig "$HOME/.kube/k3d-ofm.yaml" -n ofm get ingress payment-service -o jsonpath='{.status.loadBalancer.ingress[0].ip}')" && test -n "$ingress_ip" && ngrok http --host-header=payment.ofm.local "$ingress_ip:80"
+    ingress_ip="$(kubectl --kubeconfig "$HOME/.kube/k3d-ofm.yaml" -n ofm get ingress api-gateway -o jsonpath='{.status.loadBalancer.ingress[0].ip}')" && test -n "$ingress_ip" && ngrok http --host-header=payment.ofm.local "$ingress_ip:80"
 
 payment-infra-down:
     {{compose}} stop payment-service-redis payment-service-postgres
