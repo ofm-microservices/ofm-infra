@@ -22,10 +22,13 @@ services:
     # the JVM heap bounded while leaving enough native memory for partition
     # metadata and network buffers.
     mem_limit: 768m
-    cpus: "0.75"
+    cpus: "1.50"
     container_name: ofm-migration-kafka
     restart: unless-stopped
     environment:
+      # Persist KRaft metadata, consumer offsets, and topic logs in the named
+      # volume below. The Apache image otherwise defaults log.dirs to /tmp.
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_LISTENERS: INTERNAL://:19092,EXTERNAL://:9092,CONTROLLER://:9093

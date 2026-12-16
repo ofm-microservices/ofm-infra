@@ -1,10 +1,11 @@
+{{- if .Values.loadTestService.enabled }}
 apiVersion: v1
 kind: ServiceAccount
-metadata: {name: load-test-service, namespace: ofm}
+metadata: {name: load-test-service, namespace: {{ .Release.Namespace }}}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
-metadata: {name: load-test-service, namespace: ofm}
+metadata: {name: load-test-service, namespace: {{ .Release.Namespace }}}
 rules:
 - apiGroups: [batch]
   resources: [jobs]
@@ -15,12 +16,15 @@ rules:
 - apiGroups: [""]
   resources: [pods, pods/log]
   verbs: [get, list]
+- apiGroups: [""]
+  resources: [configmaps]
+  verbs: [get, create, patch]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: load-test-service
-  namespace: ofm
+  namespace: {{ .Release.Namespace }}
 roleRef:
   apiGroup: "rbac.authorization.k8s.io"
   kind: Role
@@ -28,7 +32,7 @@ roleRef:
 subjects:
 - kind: ServiceAccount
   name: load-test-service
-  namespace: ofm
+  namespace: {{ .Release.Namespace }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -42,11 +46,11 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata: {name: load-test-service-metrics}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: load-test-service-metrics}
-subjects: [{kind: ServiceAccount, name: load-test-service, namespace: ofm}]
+subjects: [{kind: ServiceAccount, name: load-test-service, namespace: {{ .Release.Namespace }}}]
 ---
 apiVersion: apps/v1
 kind: Deployment
-metadata: {name: load-test-service, namespace: ofm}
+metadata: {name: load-test-service, namespace: {{ .Release.Namespace }}}
 spec:
   replicas: 1
   selector: {matchLabels: {app: load-test-service}}
@@ -63,17 +67,17 @@ spec:
         hostnames: [host.k3d.internal, kafka]
       containers:
       - name: load-test-service
-        image: ofm/load-test-service:151690abda60
-        imagePullPolicy: IfNotPresent
+        image: {{ .Values.loadTestService.image | quote }}
+        imagePullPolicy: {{ .Values.loadTestService.imagePullPolicy | default .Values.global.imagePullPolicy }}
         env:
         - {name: RUNNER_NAMESPACE, value: ofm}
         - {name: MAX_VUS, value: "40"}
-        - {name: K6_IMAGE, value: ofm/k6-full-system:151690abda60}
+        - {name: K6_IMAGE, value: {{ .Values.loadTestService.k6Image | quote }}}
         - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: http://otel-collector.ofm.svc.cluster.local:4318}
-        - {name: CLICKHOUSE_URL, value: http://clickhouse:8123}
+        - {name: CLICKHOUSE_URL, value: http://clickhouse.{{ .Release.Namespace }}.svc.{{ .Values.global.clusterDomain }}:8123}
         - {name: CLICKHOUSE_USER, value: admin}
         - {name: CLICKHOUSE_PASSWORD, value: admin}
-        - {name: PROMETHEUS_URL, value: http://prometheus:9090}
+        - {name: PROMETHEUS_URL, value: http://prometheus.{{ .Release.Namespace }}.svc.{{ .Values.global.clusterDomain }}:9090}
         - {name: OFM_AUDIT_MONOLITH_URL, value: "postgres://admin:admin@host-db-bridge.ofm.svc.cluster.local:5433/ofm_monolith?sslmode=disable"}
         - {name: OFM_AUDIT_GIG_URL, value: "postgres://admin:admin@host.k3d.internal:5435/gig_service?sslmode=disable"}
         - {name: OFM_AUDIT_ORDER_URL, value: "postgres://admin:admin@host.k3d.internal:5436/order_service?sslmode=disable"}
@@ -87,7 +91,7 @@ spec:
         - {name: OFM_AUDIT_REGISTRATION_URL, value: "postgres://admin:admin@host.k3d.internal:5442/registration_saga?sslmode=disable"}
         # Give Kafka/Connect/Debezium enough time to drain before the run is
         # finalized. Override for unusually large local runs if needed.
-        - {name: OFM_PROJECTION_AUDIT_WAIT_SECONDS, value: "600"}
+        - {name: OFM_PROJECTION_AUDIT_WAIT_SECONDS, value: "120"}
         - {name: KAFKA_BROKERS, value: 172.22.0.10:9092}
         - {name: K6_FIXTURE_REVIEW_ORDER_ID, value: 01a01a48-0608-7a76-a042-730bf3e2e8db}
         - {name: K6_FIXTURE_BUYER_ID, value: 7c1d1af1-6be4-4e77-8e57-0b1f2d12e9aa}
@@ -103,14 +107,14 @@ spec:
 ---
 apiVersion: v1
 kind: Service
-metadata: {name: load-test-service, namespace: ofm}
+metadata: {name: load-test-service, namespace: {{ .Release.Namespace }}}
 spec:
   selector: {app: load-test-service}
   ports: [{name: http, port: 8080, targetPort: http}]
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
-metadata: {name: load-test-service, namespace: ofm}
+metadata: {name: load-test-service, namespace: {{ .Release.Namespace }}}
 spec:
   ingressClassName: traefik
   rules:
@@ -118,3 +122,4 @@ spec:
     http: {paths: [{path: /, pathType: Prefix, backend: {service: {name: load-test-service, port: {name: http}}}}]}
   - host: experiment-service.ofm.local
     http: {paths: [{path: /, pathType: Prefix, backend: {service: {name: load-test-service, port: {name: http}}}}]}
+{{- end }}

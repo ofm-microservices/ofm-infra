@@ -6,7 +6,13 @@ chart_dir="$repo_root/ofm-infra/helm/ofm"
 namespace="${OFM_K3D_NAMESPACE:-ofm}"
 release="${OFM_K3D_RELEASE:-ofm}"
 cluster="${OFM_K3D_CLUSTER:-ofm}"
+cluster_subnet="${OFM_K3D_SUBNET:-172.22.0.0/16}"
 kubeconfig="${OFM_K3D_KUBECONFIG:-$HOME/.kube/k3d-ofm.yaml}"
+clickhouse_data="${OFM_K3D_CLICKHOUSE_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/ofm/k3d/clickhouse}"
+clickhouse_node_path="/var/lib/ofm/clickhouse-persistent"
+mkdir -p "$clickhouse_data"
+chmod 0777 "$clickhouse_data"
+clickhouse_data="$(cd "$clickhouse_data" && pwd -P)"
 # k3d nodes have their own image store. Import local hash-tagged images by
 # default so a host reboot cannot leave a rollout trying to pull from Docker
 # Hub. Set OFM_K3D_IMPORT=0 only when the images are already present in k3d.
@@ -37,7 +43,15 @@ services_to_manage=(
 source "$repo_root/ofm-infra/scripts/file-service-port-forward.sh"
 
 kubectl_cmd=(kubectl --kubeconfig "$kubeconfig")
-helm_cmd=(helm --kubeconfig "$kubeconfig")
+helm_bin="$(command -v helm || true)"
+if [[ -z "$helm_bin" && -x "$HOME/.local/bin/helm" ]]; then
+    helm_bin="$HOME/.local/bin/helm"
+fi
+if [[ -z "$helm_bin" ]]; then
+    echo "helm is not installed; install Helm and rerun 'just up'" >&2
+    exit 1
+fi
+helm_cmd=("$helm_bin" --kubeconfig "$kubeconfig")
 
 resolve_host_ip() {
     local resolved="${OFM_K3D_EXTERNAL_HOST:-}"
@@ -93,8 +107,10 @@ if ! k3d cluster list | awk 'NR>1 {print $1}' | grep -qx "$cluster"; then
     k3d cluster create "$cluster" \
         --agents 1 \
         --servers 1 \
+        --subnet "$cluster_subnet" \
         --port "80:80@loadbalancer" \
-        --host-alias "${host_ip}:host.k3d.internal"
+        --host-alias "${host_ip}:host.k3d.internal" \
+        --volume "${clickhouse_data}:${clickhouse_node_path}@server:0"
 else
     # `k3d cluster stop` leaves the cluster definition behind; start its
     # containers before trying to access the API server or run Helm.
@@ -104,6 +120,19 @@ else
     if ! docker port "k3d-$cluster-serverlb" 80/tcp 2>/dev/null | grep -q '0.0.0.0:80'; then
         k3d node edit "k3d-$cluster-serverlb" --port-add "80:80"
     fi
+fi
+
+server_node="k3d-${cluster}-server-0"
+mounted_clickhouse_data="$(docker inspect "$server_node" --format "{{range .Mounts}}{{if eq .Destination \"$clickhouse_node_path\"}}{{.Source}}{{end}}{{end}}")"
+if [[ "$mounted_clickhouse_data" != "$clickhouse_data" ]]; then
+    echo "k3d server '$server_node' does not mount ClickHouse data at $clickhouse_node_path; run 'just down' then 'just up' to recreate it with persistent storage" >&2
+    exit 1
+fi
+
+network_subnet="$(docker network inspect "k3d-$cluster" --format '{{(index .IPAM.Config 0).Subnet}}')"
+if [[ "$network_subnet" != "$cluster_subnet" ]]; then
+    echo "k3d network k3d-$cluster uses $network_subnet; expected $cluster_subnet (set OFM_K3D_SUBNET to override)" >&2
+    exit 1
 fi
 
 mkdir -p "$(dirname "$kubeconfig")"
@@ -208,7 +237,9 @@ fi
     -f "$chart_dir/local-secrets.yaml" \
     --set global.externalHost="$host_ip" \
     --set global.kafkaHost="172.22.0.10" \
-    --set global.imagePullPolicy=IfNotPresent \
+    --set-string global.k3dServerNode="$server_node" \
+    --set global.clickhouseHostPath.enabled=true \
+    --set global.imagePullPolicy=Never \
     --set-string migrationFailureRelay.image="ofm/migration-bridge:${image_tag}" \
     --set-string services.monolith.image="ofm/monolith:${image_tag}" \
     --set-string services.api-gateway.image="ofm/api-gateway:${image_tag}" \
@@ -228,17 +259,8 @@ fi
     --set-string loadTestService.image="ofm/load-test-service:${image_tag}" \
     --set-string loadTestService.k6Image="ofm/k6-full-system:${image_tag}" \
     --server-side=true \
-    --force-conflicts
-
-# The experiment runner is intentionally kept outside the application Helm
-# release, but it must still be reconciled to the same content-derived image
-# tag. Applying the manifest alone leaves old server-side fields (including
-# removed NATS variables), so remove those explicitly after the apply.
-"${kubectl_cmd[@]}" apply -f "$repo_root/ofm-infra/k8s/load-test-service.yaml"
-"${kubectl_cmd[@]}" -n "$namespace" set image deployment/load-test-service \
-    load-test-service="ofm/load-test-service:${image_tag}"
-"${kubectl_cmd[@]}" -n "$namespace" set env deployment/load-test-service \
-    NATS_URL- K6_IMAGE="ofm/k6-full-system:${image_tag}"
+    --force-conflicts \
+    --take-ownership
 
 # Helm apply does not reliably remove legacy server-side environment entries.
 # Realtime delivery is Kafka-only; remove the obsolete NATS variable explicitly

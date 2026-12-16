@@ -34,6 +34,8 @@
   value: order_saga
 - name: GIG_SERVICE_ADDRESS
   value: gig-service.{{ .Release.Namespace }}.svc.{{ .Values.global.clusterDomain }}:9503
+- name: GIG_SERVICE_ORDER_START_SNAPSHOT_TIMEOUT
+  value: 200ms
 - name: ORDER_SERVICE_ADDRESS
   value: order-service.{{ .Release.Namespace }}.svc.{{ .Values.global.clusterDomain }}:9505
 - name: PAYMENT_SERVICE_ADDRESS

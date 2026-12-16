@@ -23,6 +23,8 @@ global:
     clickhouseEndpoint: http://clickhouse:8123
   observability:
     enabled: true
+    grafana:
+      adminPassword: "8a26dfae3dba9e1de017a729286f041b3cbb2b24c3ac3c8a37ebbbc34228a52f"
   hostDbBridge:
     enabled: true
   networkPolicy:
@@ -33,11 +35,12 @@ _secrets:
   mail: {}
 
 migrationFailureRelay:
-  image: ofm/migration-bridge:ff9ff504450f
+  image: ofm/migration-bridge:717fc7babb6f
 
 services:
   monolith:
     enabled: true
+    image: ofm/monolith:4fe8dc4ec2be
     replicaCount: 3
     auth:
       fixedVerificationCode: "123456"
@@ -51,6 +54,7 @@ services:
       path: /
   api-gateway:
     enabled: true
+    image: ofm/api-gateway:d9a8e0260b88
   auth-service:
     enabled: true
     # Run schema migrations from one pod during local bootstrap. Multiple
@@ -82,22 +86,30 @@ services:
   payment-service:
     enabled: true
     ingress:
-      enabled: true
-      host: payment.ofm.local
-      path: /
+      enabled: false
     stripe:
       fakeEnabled: true
       connectReturnURL: https://helene-unrealistic-thad.ngrok-free.dev/v1/freelancer/onboarding/return
       connectRefreshURL: https://helene-unrealistic-thad.ngrok-free.dev/v1/freelancer/onboarding/refresh
+    ingress:
+      additionalHosts:
+        - payment.ofm.local
   review-service:
     enabled: true
   order-service:
     enabled: true
   order-saga-service:
     enabled: true
+    image: ofm/order-saga-service:717fc7babb6f
   realtime-service:
     enabled: true
   mail-service:
     enabled: true
   search-service:
     enabled: true
+
+loadTestService:
+  enabled: true
+  image: ofm/load-test-service:d9a8e0260b88
+  k6Image: ofm/k6-full-system:d9a8e0260b88
+  imagePullPolicy: Never

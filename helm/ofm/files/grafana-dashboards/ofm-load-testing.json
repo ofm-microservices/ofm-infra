@@ -1,6 +1,6 @@
 {
   "uid": "ofm-experiments",
-  "title": "OFM experimenting — Run Overview",
+  "title": "OFM experimenting \u2014 Run Overview",
   "schemaVersion": 39,
   "refresh": "10s",
   "time": {
@@ -283,7 +283,7 @@
     {
       "id": 5,
       "type": "stat",
-      "title": "HTTP requests",
+      "title": "Total successful HTTP requests",
       "gridPos": {
         "h": 5,
         "w": 6,
@@ -296,7 +296,7 @@
       },
       "targets": [
         {
-          "rawSql": "SELECT http_requests AS value FROM ofm_load_test_runs WHERE run_id='$run_id' ORDER BY started_at DESC LIMIT 1",
+          "rawSql": "SELECT if(http_request_metrics_version >= 2, toNullable(microservice_http_requests + monolith_http_requests), NULL) AS value FROM ofm_load_test_runs WHERE run_id='$run_id' ORDER BY started_at DESC LIMIT 1",
           "format": "table"
         }
       ],
@@ -591,7 +591,7 @@
         "h": 12,
         "w": 24,
         "x": 0,
-        "y": 20
+        "y": 27
       },
       "datasource": {
         "type": "grafana-clickhouse-datasource",
@@ -612,7 +612,7 @@
         "h": 10,
         "w": 24,
         "x": 0,
-        "y": 43
+        "y": 52
       },
       "datasource": {
         "type": "grafana-clickhouse-datasource",
@@ -633,7 +633,7 @@
         "h": 11,
         "w": 24,
         "x": 0,
-        "y": 32
+        "y": 40
       },
       "datasource": {
         "type": "grafana-clickhouse-datasource",
@@ -668,40 +668,6 @@
       "targets": [
         {
           "rawSql": "SELECT if(fallback_metrics_available = 1, toNullable(fault_injected), NULL) AS value FROM ofm_load_test_runs WHERE run_id='$run_id' ORDER BY started_at DESC LIMIT 1",
-          "format": "table"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "green"
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "colorMode": "value"
-      }
-    },
-    {
-      "id": 19,
-      "type": "stat",
-      "title": "Accepted monolith fallbacks",
-      "gridPos": {
-        "h": 5,
-        "w": 6,
-        "x": 18,
-        "y": 15
-      },
-      "datasource": {
-        "type": "grafana-clickhouse-datasource",
-        "uid": "clickhouse"
-      },
-      "targets": [
-        {
-          "rawSql": "SELECT if(fallback_metrics_available = 1, toNullable(fallback_accepted), NULL) AS value FROM ofm_load_test_runs WHERE run_id='$run_id' ORDER BY started_at DESC LIMIT 1",
           "format": "table"
         }
       ],
@@ -758,6 +724,140 @@
               }
             ]
           }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 24,
+      "type": "stat",
+      "title": "Successful microservice requests",
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 20
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT if(http_request_metrics_version >= 2, toNullable(microservice_http_requests), NULL) AS value FROM ofm_load_test_runs WHERE run_id='$run_id' ORDER BY started_at DESC LIMIT 1",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 25,
+      "type": "stat",
+      "title": "Successful monolith requests",
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 20
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT if(http_request_metrics_version >= 2, toNullable(monolith_http_requests), NULL) AS value FROM ofm_load_test_runs WHERE run_id='$run_id' ORDER BY started_at DESC LIMIT 1",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 26,
+      "type": "stat",
+      "title": "Read RPS",
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 12,
+        "y": 20
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT if(run_parameters_available > 0, toNullable(read_rps), NULL) AS value FROM ofm_load_test_runs WHERE run_id='$run_id' ORDER BY started_at DESC LIMIT 1",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value"
+      }
+    },
+    {
+      "id": 27,
+      "type": "stat",
+      "title": "Write RPS",
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 20
+      },
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "clickhouse"
+      },
+      "targets": [
+        {
+          "rawSql": "SELECT if(run_parameters_available > 0, toNullable(write_rps), NULL) AS value FROM ofm_load_test_runs WHERE run_id='$run_id' ORDER BY started_at DESC LIMIT 1",
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "unit": "short"
         },
         "overrides": []
       },

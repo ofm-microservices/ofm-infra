@@ -22,6 +22,12 @@
   value: "9511"
 - name: METRICS_PORT
   value: "9612"
+- name: TRACING_ENABLED
+  value: "true"
+- name: OTEL_EXPORTER_OTLP_ENDPOINT
+  value: http://otel-collector.{{ .Release.Namespace }}.svc.{{ .Values.global.clusterDomain }}:4318
+- name: OTEL_EXPORTER_OTLP_PROTOCOL
+  value: http/protobuf
 - name: SERVICE_VERSION
   value: k3s
 {{- end -}}

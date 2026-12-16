@@ -26,6 +26,8 @@ Run from this repository:
 
 Image/build settings, cluster names, namespace, database ports, broker endpoints, and observability URLs are configured by the Justfile, scripts, and local environment values. Read PORTS.md before changing a port. Never commit credentials or generated state.
 
+ClickHouse data survives `just down` and k3d cluster recreation. The server node mounts the host directory `${OFM_K3D_CLICKHOUSE_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/ofm/k3d/clickhouse}` and the Helm chart binds its retained ClickHouse volume there. Keep that directory when cleaning local development state; it is outside the k3d cluster and is not removed by Compose teardown.
+
 ## Build and operations
 
 scripts/k3s-build-images.sh builds service and experiment images; scripts/k3d-up.sh installs the Helm release and reconciles the experiment runner manifest. Helm values define runtime image tags; Kubernetes workloads must use images produced for the same local release.

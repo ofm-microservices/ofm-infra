@@ -63,6 +63,15 @@ CREATE TABLE IF NOT EXISTS ofm_load_test_runs
     vus UInt32 DEFAULT 0,
     rate UInt32 DEFAULT 0,
     duration_seconds UInt32 DEFAULT 0,
+    read_rps UInt32 DEFAULT 0,
+    write_rps UInt32 DEFAULT 0,
+    fault_outage_target String DEFAULT '',
+    fault_rate Float64 DEFAULT 0,
+    microservice_http_requests UInt64 DEFAULT 0,
+    monolith_http_requests UInt64 DEFAULT 0,
+    http_request_metrics_available UInt8 DEFAULT 0,
+    http_request_metrics_version UInt8 DEFAULT 0,
+    run_parameters_available UInt8 DEFAULT 0,
     status LowCardinality(String),
     checks_total UInt64 DEFAULT 0,
     checks_failed UInt64 DEFAULT 0,
@@ -117,6 +126,15 @@ ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS fallback_write_requests 
 ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS fallback_p95_duration_ms Float64 DEFAULT 0;
 ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS fallback_metrics_available UInt8 DEFAULT 0;
 ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS fallback_metrics_error String DEFAULT '';
+ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS read_rps UInt32 DEFAULT 0;
+ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS write_rps UInt32 DEFAULT 0;
+ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS fault_outage_target String DEFAULT '';
+ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS fault_rate Float64 DEFAULT 0;
+ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS microservice_http_requests UInt64 DEFAULT 0;
+ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS monolith_http_requests UInt64 DEFAULT 0;
+ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS http_request_metrics_available UInt8 DEFAULT 0;
+ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS http_request_metrics_version UInt8 DEFAULT 0;
+ALTER TABLE ofm_load_test_runs ADD COLUMN IF NOT EXISTS run_parameters_available UInt8 DEFAULT 0;
 
 ALTER TABLE ofm_business_events ADD COLUMN IF NOT EXISTS event_type String DEFAULT '';
 ALTER TABLE ofm_business_events ADD COLUMN IF NOT EXISTS gig_id String DEFAULT '';

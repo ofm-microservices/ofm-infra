@@ -1,4 +1,8 @@
 {{- define "ofm.serviceEnv.api-gateway" -}}
+{{- $paymentSvc := index .Values.services "payment-service" -}}
+{{- $stripe := default dict $paymentSvc.stripe -}}
+{{- $secrets := default dict .Values._secrets -}}
+{{- $paymentSecrets := default dict $secrets.payment -}}
 - name: APP_ENV
   value: local
 - name: LOG_LEVEL
@@ -19,6 +23,12 @@
   value: chat-service.{{ .Release.Namespace }}.svc.{{ .Values.global.clusterDomain }}:9512
 - name: PAYMENT_SERVICE_ADDRESS
   value: payment-service.{{ .Release.Namespace }}.svc.{{ .Values.global.clusterDomain }}:9506
+- name: STRIPE_FAKE_ENABLED
+  value: {{ default false $stripe.fakeEnabled | quote }}
+- name: STRIPE_PAYMENT_WEBHOOK_SECRET
+  value: {{ default "" $paymentSecrets.checkoutWebhookSecret | quote }}
+- name: STRIPE_FREELANCER_ONBOARDING_WEBHOOK_SECRET
+  value: {{ default "" $paymentSecrets.connectWebhookSecret | quote }}
 - name: ORDER_SERVICE_ADDRESS
   value: order-service.{{ .Release.Namespace }}.svc.{{ .Values.global.clusterDomain }}:9505
 - name: ORDER_SAGA_ADDRESS
