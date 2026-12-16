@@ -1,36 +1,42 @@
-# OFM Infrastructure
+# OFM Infra
 
-## Purpose
+Local orchestration, image build/import, Helm deployment, dependencies and observability; no business logic.
 
-ofm-infra owns local orchestration and observability for the OFM system. It builds and imports images, provisions Compose and k3d/Kubernetes dependencies, deploys Helm workloads, and supplies Grafana, Prometheus, Loki, Tempo, ClickHouse, Kafka, and Debezium configuration. It does not own service business logic. Status: active local infrastructure.
+## Ownership and flow
 
-## Boundaries
+Compose dependencies; k3d/Kubernetes + Helm workloads; Kafka/Debezium, Prometheus/Grafana, Vector/ClickHouse, OTEL/Tempo.
 
-- Compose provisions databases, brokers, caches, and object storage.
-- Helm and Kubernetes manifests deploy application workloads.
-- Scripts build and import deterministic local images.
-- Observability configuration connects logs, metrics, traces, and experiment audit data.
-- k8s/ contains deployment manifests that are not service code.
+## Technologies and libraries
 
-Service repositories own application behavior, migrations, and Docker build definitions. The experiment service is maintained in ../ofm-experiment-service.
+Just, Docker Compose, k3d/K3s, Kubernetes, Helm, PostgreSQL, Kafka, Debezium, Redis, RustFS, Elasticsearch, Prometheus, Grafana, Loki, Tempo, ClickHouse. Tests: shell reconciliation tests; no Go suite.
 
-## Local development
+## Configuration
 
-Run from this repository:
+| Variable | Purpose |
+|---|---|
+| `SONAR_TOKEN` | Optional token for SonarQube integration. |
+| `SONARQUBE_URL` | SonarQube endpoint used by automation. |
+| `SONARQUBE_BROWSER_URL` | Browser-accessible SonarQube URL. |
+| `SONARQUBE_DOCKER_NETWORK` | Docker network used by SonarQube tooling. |
 
-    just infra-all
-    just k3s-up
-    just k3s-down
-    just infra-logs
-    just infra-ps
+Deployment settings otherwise live in `justfile`, scripts, Compose files, and Helm values.
 
-Image/build settings, cluster names, namespace, database ports, broker endpoints, and observability URLs are configured by the Justfile, scripts, and local environment values. Read PORTS.md before changing a port. Never commit credentials or generated state.
 
-ClickHouse data survives `just down` and k3d cluster recreation. The server node mounts the host directory `${OFM_K3D_CLICKHOUSE_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/ofm/k3d/clickhouse}` and the Helm chart binds its retained ClickHouse volume there. Keep that directory when cleaning local development state; it is outside the k3d cluster and is not removed by Compose teardown.
+## Validation
 
-## Build and operations
+Shell tests include `migration/debezium-server/reconcile-connectors.test.sh`. Validate deployment with the scripts, Compose, k3d and Helm; this repository has no Go test suite.
 
-scripts/k3s-build-images.sh builds service and experiment images; scripts/k3d-up.sh installs the Helm release and reconciles the experiment runner manifest. Helm values define runtime image tags; Kubernetes workloads must use images produced for the same local release.
+## Local system
 
-Use Grafana, Prometheus, Loki, Tempo, ClickHouse, Kafka consumer groups, Debezium Connect, and database health checks together when diagnosing the system. This repository is local-development tooling, not a production deployment specification.
+```sh
+just up
+just down
+just infra-logs
+just infra-ps
+```
 
+`just up` builds/imports images, starts Compose dependencies, creates k3d and deploys Helm workloads. `just down` removes runtime infrastructure while preserving the host-mounted ClickHouse data directory. The default host path is `${OFM_K3D_CLICKHOUSE_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/ofm/k3d/clickhouse}`; retain that directory to keep experiment history across cluster recreation. Check the current `justfile`; older k3s recipes may be stale.
+
+## Related references
+
+- Shared contracts: [ofm-common](https://github.com/ofm-microservices/ofm-common)
